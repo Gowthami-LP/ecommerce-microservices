@@ -1,15 +1,10 @@
-
-from fastapi import APIRouter, HTTPException, status
 from bson import ObjectId
+from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.order import OrderCreate
 from app.services import order_service
 
-
-router = APIRouter(
-    prefix="/orders",
-    tags=["Order Management"]
-)
+router = APIRouter(prefix="/orders", tags=["Order Management"])
 
 
 # 1. CREATE ORDER
@@ -20,22 +15,13 @@ def create_order(order: OrderCreate):
         return order_service.create_order(order)
 
     except ValueError as error:
-        raise HTTPException(
-            status_code=409,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=409, detail=str(error))
 
     except ConnectionError as error:
-        raise HTTPException(
-            status_code=503,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=503, detail=str(error))
 
     except RuntimeError as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=500, detail=str(error))
 
 
 # 2. GET ALL ORDERS
@@ -50,18 +36,12 @@ def get_orders():
 def get_order(order_id: str):
 
     if not ObjectId.is_valid(order_id):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid order ID"
-        )
+        raise HTTPException(status_code=400, detail="Invalid order ID")
 
     order = order_service.get_order_by_id(order_id)
 
     if order is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Order not found"
-        )
+        raise HTTPException(status_code=404, detail="Order not found")
 
     return order
 
@@ -71,33 +51,20 @@ def get_order(order_id: str):
 def cancel_order(order_id: str):
 
     if not ObjectId.is_valid(order_id):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid order ID"
-        )
+        raise HTTPException(status_code=400, detail="Invalid order ID")
 
     try:
         order = order_service.cancel_order(order_id)
 
         if order is None:
             raise HTTPException(
-                status_code=404,
-                detail="Order not found or already cancelled"
+                status_code=404, detail="Order not found or already cancelled"
             )
 
-        return {
-            "message": "Order cancelled successfully",
-            "order": order
-        }
+        return {"message": "Order cancelled successfully", "order": order}
 
     except ConnectionError as error:
-        raise HTTPException(
-            status_code=503,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=503, detail=str(error))
 
     except RuntimeError as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=500, detail=str(error))

@@ -1,15 +1,11 @@
-
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from pymongo import ReturnDocument, errors
 
+from app.clients.product_client import release_stock, reserve_stock
 from app.database.connection import order_collection
 from app.models.order import create_order_document
-from app.clients.product_client import (
-    reserve_stock,
-    release_stock
-)
 from app.schemas.order import OrderCreate
 
 
@@ -28,10 +24,7 @@ def serialize_order(order):
 def create_order(order_data: OrderCreate):
 
     # Reserve stock through Product Service
-    product = reserve_stock(
-        order_data.product_id,
-        order_data.quantity
-    )
+    product = reserve_stock(order_data.product_id, order_data.quantity)
 
     # Calculate product price
     product_price = product["price"]
@@ -42,7 +35,7 @@ def create_order(order_data: OrderCreate):
         product_id=order_data.product_id,
         product_name=product["product_name"],
         quantity=order_data.quantity,
-        price=product_price
+        price=product_price,
     )
 
     try:
@@ -50,20 +43,14 @@ def create_order(order_data: OrderCreate):
         result = order_collection.insert_one(order)
 
         # Retrieve created order
-        created_order = order_collection.find_one(
-            {"_id": result.inserted_id}
-        )
+        created_order = order_collection.find_one({"_id": result.inserted_id})
 
         return serialize_order(created_order)
 
     except errors.PyMongoError as error:
-
         # If order creation fails, restore reserved stock
         try:
-            release_stock(
-                order_data.product_id,
-                order_data.quantity
-            )
+            release_stock(order_data.product_id, order_data.quantity)
         except Exception as restore_error:
             raise RuntimeError(
                 "Order creation failed and stock restoration "
@@ -80,10 +67,7 @@ def get_all_orders():
 
     orders = order_collection.find()
 
-    return [
-        serialize_order(order)
-        for order in orders
-    ]
+    return [serialize_order(order) for order in orders]
 
 
 # 3. GET ORDER BY ID
@@ -92,9 +76,7 @@ def get_order_by_id(order_id: str):
     if not ObjectId.is_valid(order_id):
         return None
 
-    order = order_collection.find_one(
-        {"_id": ObjectId(order_id)}
-    )
+    order = order_collection.find_one({"_id": ObjectId(order_id)})
 
     return serialize_order(order)
 
@@ -107,17 +89,9 @@ def cancel_order(order_id: str):
 
     # Atomically claim the cancellation operation
     order = order_collection.find_one_and_update(
-        {
-            "_id": ObjectId(order_id),
-            "status": "CONFIRMED"
-        },
-        {
-            "$set": {
-                "status": "CANCELLING",
-                "updated_at": datetime.now(timezone.utc)
-            }
-        },
-        return_document=ReturnDocument.BEFORE
+        {"_id": ObjectId(order_id), "status": "CONFIRMED"},
+        {"$set": {"status": "CANCELLING", "updated_at": datetime.now(UTC)}},
+        return_document=ReturnDocument.BEFORE,
     )
 
     if order is None:
@@ -125,41 +99,22 @@ def cancel_order(order_id: str):
 
     # Restore the reserved product stock
     try:
-        release_stock(
-            order["product_id"],
-            order["quantity"]
-        )
+        release_stock(order["product_id"], order["quantity"])
 
     except Exception:
         # Allow another cancellation attempt
         order_collection.update_one(
-            {
-                "_id": ObjectId(order_id),
-                "status": "CANCELLING"
-            },
-            {
-                "$set": {
-                    "status": "CONFIRMED",
-                    "updated_at": datetime.now(timezone.utc)
-                }
-            }
+            {"_id": ObjectId(order_id), "status": "CANCELLING"},
+            {"$set": {"status": "CONFIRMED", "updated_at": datetime.now(UTC)}},
         )
 
         raise
 
     # Mark order as cancelled
     updated_order = order_collection.find_one_and_update(
-        {
-            "_id": ObjectId(order_id),
-            "status": "CANCELLING"
-        },
-        {
-            "$set": {
-                "status": "CANCELLED",
-                "updated_at": datetime.now(timezone.utc)
-            }
-        },
-        return_document=ReturnDocument.AFTER
+        {"_id": ObjectId(order_id), "status": "CANCELLING"},
+        {"$set": {"status": "CANCELLED", "updated_at": datetime.now(UTC)}},
+        return_document=ReturnDocument.AFTER,
     )
 
     return serialize_order(updated_order)

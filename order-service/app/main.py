@@ -1,15 +1,13 @@
-
 from fastapi import FastAPI
 
 from app.database.connection import check_database_connection
 from app.routes.order import router as order_router
 
-
 # Create FastAPI application
 app = FastAPI(
     title="Order Management Service",
     description="E-commerce Order Management API",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 
@@ -28,6 +26,4 @@ app.include_router(order_router)
 @app.get("/")
 def home():
 
-    return {
-        "message": "Order Management Service is running"
-    }
+    return {"message": "Order Management Service is running"}
