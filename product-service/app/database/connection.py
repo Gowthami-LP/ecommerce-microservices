@@ -1,10 +1,9 @@
-
 # Import MongoClient to connect Python with MongoDB
-from pymongo import MongoClient
+import os
 
 # Import environment configuration
 from dotenv import load_dotenv
-import os
+from pymongo import MongoClient
 
 # Load environment variables from .env
 load_dotenv()
@@ -16,10 +15,7 @@ MONGODB_URL = os.getenv("MONGODB_URL")
 DATABASE_NAME = os.getenv("DATABASE_NAME")
 
 # Create MongoDB client
-client = MongoClient(
-    MONGODB_URL,
-    serverSelectionTimeoutMS=5000
-)
+client = MongoClient(MONGODB_URL, serverSelectionTimeoutMS=5000)
 
 # Select database
 database = client[DATABASE_NAME]

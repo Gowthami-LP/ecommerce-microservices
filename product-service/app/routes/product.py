@@ -1,15 +1,10 @@
-
-from fastapi import APIRouter, HTTPException, status
 from bson import ObjectId
+from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.product import ProductCreate, ProductUpdate, StockRequest
 from app.services import product_service
 
-
-router = APIRouter(
-    prefix="/products",
-    tags=["Product Management"]
-)
+router = APIRouter(prefix="/products", tags=["Product Management"])
 
 
 # 1. CREATE PRODUCT
@@ -48,9 +43,7 @@ def update_product(product_id: str, product: ProductUpdate):
     if not ObjectId.is_valid(product_id):
         raise HTTPException(400, "Invalid product ID")
 
-    updated_product = product_service.update_product(
-        product_id, product
-    )
+    updated_product = product_service.update_product(product_id, product)
 
     if updated_product is None:
         raise HTTPException(404, "Product not found")
@@ -70,9 +63,7 @@ def delete_product(product_id: str):
     if not deleted:
         raise HTTPException(404, "Product not found")
 
-    return {
-        "message": "Product deleted successfully"
-    }
+    return {"message": "Product deleted successfully"}
 
 
 # 6. CHECK PRODUCT AVAILABILITY
@@ -82,9 +73,7 @@ def check_availability(product_id: str):
     if not ObjectId.is_valid(product_id):
         raise HTTPException(400, "Invalid product ID")
 
-    result = product_service.check_product_availability(
-        product_id
-    )
+    result = product_service.check_product_availability(product_id)
 
     if result is None:
         raise HTTPException(404, "Product not found")
@@ -99,21 +88,12 @@ def reserve_stock(product_id: str, request: StockRequest):
     if not ObjectId.is_valid(product_id):
         raise HTTPException(400, "Invalid product ID")
 
-    product = product_service.reserve_product_stock(
-        product_id,
-        request.quantity
-    )
+    product = product_service.reserve_product_stock(product_id, request.quantity)
 
     if product is None:
-        raise HTTPException(
-            409,
-            "Product not found or insufficient stock"
-        )
+        raise HTTPException(409, "Product not found or insufficient stock")
 
-    return {
-        "message": "Stock reserved successfully",
-        "product": product
-    }
+    return {"message": "Stock reserved successfully", "product": product}
 
 
 # 8. RESTORE PRODUCT STOCK
@@ -123,15 +103,9 @@ def release_stock(product_id: str, request: StockRequest):
     if not ObjectId.is_valid(product_id):
         raise HTTPException(400, "Invalid product ID")
 
-    product = product_service.release_product_stock(
-        product_id,
-        request.quantity
-    )
+    product = product_service.release_product_stock(product_id, request.quantity)
 
     if product is None:
         raise HTTPException(404, "Product not found")
 
-    return {
-        "message": "Stock restored successfully",
-        "product": product
-    }
+    return {"message": "Stock restored successfully", "product": product}

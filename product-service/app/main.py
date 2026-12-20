@@ -1,15 +1,13 @@
-
 from fastapi import FastAPI
 
 from app.database.connection import check_database_connection
 from app.routes.product import router as product_router
 
-
 # Create FastAPI application
 app = FastAPI(
     title="Product Management Service",
     description="E-commerce Product Management API",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 
@@ -28,6 +26,4 @@ app.include_router(product_router)
 @app.get("/")
 def home():
 
-    return {
-        "message": "Product Management Service is running"
-    }
+    return {"message": "Product Management Service is running"}

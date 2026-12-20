@@ -1,0 +1,87 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: ecommerce-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - ecommerce_mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - ecommerce-network
+
+  product-service:
+    build:
+      context: ./product-service
+      dockerfile: Dockerfile
+    image: ecommerce-product-service:local
+    container_name: ecommerce-product-service
+    restart: unless-stopped
+    environment:
+      APP_NAME: Product Management Service
+      PORT: "8001"
+      MONGODB_URL: mongodb://mongodb:27017
+      DATABASE_NAME: product_db
+    ports:
+      - "8001:8001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - ecommerce-network
+
+  order-service:
+    build:
+      context: ./order-service
+      dockerfile: Dockerfile
+    image: ecommerce-order-service:local
+    container_name: ecommerce-order-service
+    restart: unless-stopped
+    environment:
+      APP_NAME: Order Management Service
+      PORT: "8002"
+      MONGODB_URL: mongodb://mongodb:27017
+      DATABASE_NAME: order_db
+      PRODUCT_SERVICE_URL: http://product-service:8001
+    ports:
+      - "8002:8002"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - ecommerce-network
+
+volumes:
+  ecommerce_mongodb_data:
+
+networks:
+  ecommerce-network:
+    driver: bridge

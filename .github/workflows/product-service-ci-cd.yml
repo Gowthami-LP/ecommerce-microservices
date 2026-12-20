@@ -1,0 +1,108 @@
+name: Product Service CI-CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "product-service/**"
+      - ".github/workflows/product-service-ci-cd.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "product-service/**"
+      - ".github/workflows/product-service-ci-cd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/gowthami-lp/ecommerce-product-service
+
+jobs:
+  quality-and-test:
+    name: Product quality and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: product-service
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: product-service/requirements.txt
+
+      - name: Install dependencies and quality tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff bandit
+
+      - name: Run Ruff
+        run: ruff check app
+
+      - name: Run Bandit
+        run: bandit -r app -ll
+
+      - name: Run Pytest when tests exist
+        shell: bash
+        run: |
+          if [ -d tests ] && find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) | grep -q .; then
+            pytest -v
+          else
+            echo "::warning::No Product Service tests directory/test files found. Add tests to enable automated test execution."
+          fi
+
+      - name: Check Python syntax
+        run: python -m compileall -q app
+
+  build-scan-publish:
+    name: Build, scan and publish Product image
+    needs: quality-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Product image locally
+        uses: docker/build-push-action@v6
+        with:
+          context: ./product-service
+          file: ./product-service/Dockerfile
+          push: false
+          load: true
+          tags: ecommerce-product-service:${{ github.sha }}
+
+      - name: Scan Product image with Trivy
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: ecommerce-product-service:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Product image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker tag ecommerce-product-service:${{ github.sha }} $IMAGE_NAME:${{ github.sha }}
+          docker tag ecommerce-product-service:${{ github.sha }} $IMAGE_NAME:latest
+          docker push $IMAGE_NAME:${{ github.sha }}
+          docker push $IMAGE_NAME:latest

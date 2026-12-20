@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from pymongo import ReturnDocument
@@ -5,7 +6,7 @@ from pymongo import ReturnDocument
 from app.database.connection import product_collection
 from app.models.product import create_product_document
 from app.schemas.product import ProductCreate, ProductUpdate
-from datetime import datetime, timezone
+
 
 # Convert MongoDB document into API response format
 def serialize_product(product):
@@ -25,9 +26,7 @@ def create_product(product_data: ProductCreate):
 
     result = product_collection.insert_one(product)
 
-    created_product = product_collection.find_one(
-        {"_id": result.inserted_id}
-    )
+    created_product = product_collection.find_one({"_id": result.inserted_id})
 
     return serialize_product(created_product)
 
@@ -37,10 +36,7 @@ def get_all_products():
 
     products = product_collection.find()
 
-    return [
-        serialize_product(product)
-        for product in products
-    ]
+    return [serialize_product(product) for product in products]
 
 
 # 3. GET PRODUCT BY ID
@@ -49,9 +45,7 @@ def get_product_by_id(product_id: str):
     if not ObjectId.is_valid(product_id):
         return None
 
-    product = product_collection.find_one(
-        {"_id": ObjectId(product_id)}
-    )
+    product = product_collection.find_one({"_id": ObjectId(product_id)})
 
     return serialize_product(product)
 
@@ -64,12 +58,12 @@ def update_product(product_id: str, product_data: ProductUpdate):
 
     update_data = product_data.model_dump()
 
-    update_data["updated_at"] = datetime.now(timezone.utc)
+    update_data["updated_at"] = datetime.now(UTC)
 
     product = product_collection.find_one_and_update(
         {"_id": ObjectId(product_id)},
         {"$set": update_data},
-        return_document=ReturnDocument.AFTER
+        return_document=ReturnDocument.AFTER,
     )
 
     return serialize_product(product)
@@ -81,9 +75,7 @@ def delete_product(product_id: str):
     if not ObjectId.is_valid(product_id):
         return False
 
-    result = product_collection.delete_one(
-        {"_id": ObjectId(product_id)}
-    )
+    result = product_collection.delete_one({"_id": ObjectId(product_id)})
 
     return result.deleted_count > 0
 
@@ -94,9 +86,7 @@ def check_product_availability(product_id: str):
     if not ObjectId.is_valid(product_id):
         return None
 
-    product = product_collection.find_one(
-        {"_id": ObjectId(product_id)}
-    )
+    product = product_collection.find_one({"_id": ObjectId(product_id)})
 
     if product is None:
         return None
@@ -105,7 +95,7 @@ def check_product_availability(product_id: str):
         "product_id": str(product["_id"]),
         "product_name": product["product_name"],
         "available": product["quantity"] > 0,
-        "available_quantity": product["quantity"]
+        "available_quantity": product["quantity"],
     }
 
 
@@ -116,14 +106,9 @@ def reserve_product_stock(product_id: str, quantity: int):
         return None
 
     product = product_collection.find_one_and_update(
-        {
-            "_id": ObjectId(product_id),
-            "quantity": {"$gte": quantity}
-        },
-        {
-            "$inc": {"quantity": -quantity}
-        },
-        return_document=ReturnDocument.AFTER
+        {"_id": ObjectId(product_id), "quantity": {"$gte": quantity}},
+        {"$inc": {"quantity": -quantity}},
+        return_document=ReturnDocument.AFTER,
     )
 
     return serialize_product(product)
@@ -138,7 +123,7 @@ def release_product_stock(product_id: str, quantity: int):
     product = product_collection.find_one_and_update(
         {"_id": ObjectId(product_id)},
         {"$inc": {"quantity": quantity}},
-        return_document=ReturnDocument.AFTER
+        return_document=ReturnDocument.AFTER,
     )
 
     return serialize_product(product)
